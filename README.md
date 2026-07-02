@@ -4,6 +4,8 @@ App de anotações estilo Google Notes — repositório educacional para o progr
 
 > ⚠️ **Aviso:** Este repositório contém código **intencionalmente problemático** em algumas branches/PRs para fins de treinamento. Não use em produção.
 
+📖 **Aluno do PDC-IA?** Comece pelo [Guia do Aluno](GUIA-DO-ALUNO.md) — ele mapeia cada issue/PR deste repo ao skill do superpowers que você vai exercitar.
+
 ## Como rodar
 
 ```bash

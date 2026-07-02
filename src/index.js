@@ -23,8 +23,11 @@ app.use('/users', usersRouter)
 // Health check
 app.get('/health', (req, res) => res.json({ status: 'ok' }))
 
-app.listen(PORT, () => {
-  console.log(`pdcia-notes rodando em http://localhost:${PORT}`)
-})
+// Só sobe o servidor quando executado diretamente (permite importar o app nos testes)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`pdcia-notes rodando em http://localhost:${PORT}`)
+  })
+}
 
 module.exports = app
