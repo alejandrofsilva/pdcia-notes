@@ -3,6 +3,8 @@
 Este repositório é o terreno de treino para o set de skills **superpowers** no Claude Code, exercitando o fluxo completo de desenvolvimento com GitHub: issue → plano → TDD → PR → code review → merge.
 
 > Pré-requisitos: Claude Code com o plugin superpowers instalado, `gh` CLI autenticado (ou acesso ao repo via git), Node.js 20+.
+>
+> Primeira vez com superpowers? Leia antes o [Guia Superpowers × GitHub](GUIA-SUPERPOWERS.md), que explica o que é o plugin, o que cada skill faz e o passo a passo de cada caso de uso.
 
 ## Como funciona
 
