@@ -1,88 +1,156 @@
-// notes.js — rotas CRUD de notas
-// Este arquivo contém problemas intencionais para fins de treinamento
+// notes.js — versão com suporte a tags (feat/add-tags)
+// Código correto: prepared statements, paginação, error handling, validação
 const express = require('express')
 const router = express.Router()
 const { v4: uuidv4 } = require('uuid')
 const db = require('../database')
 const auth = require('../middleware/auth')
 
-// GET /notes — listar todas as notas
-// BUG: sem paginação, carrega TUDO na memória
-// BUG: query N+1 — uma query extra por nota para buscar o username
+const VALID_COLORS = ['yellow', 'green', 'blue', 'pink', 'white']
+
+/**
+ * GET /notes — lista notas com paginação
+ * Usa JOIN para evitar N+1 e prepared statement para segurança
+ */
 router.get('/', auth, (req, res) => {
-  var n = db.prepare('SELECT * FROM notes WHERE user_id = ?').all(req.userId)
-  console.log('found notes:', n.length) // TODO: remover log de debug
+  try {
+    const page = Math.max(1, parseInt(req.query.page) || 1)
+    const limit = Math.min(100, parseInt(req.query.limit) || 20)
+    const offset = (page - 1) * limit
 
-  // BUG: N+1 query problem
-  var x = n.map(function(d) {
-    var u = db.prepare('SELECT username FROM users WHERE id = ' + d.user_id).get()
-    return {
-      id: d.id,
-      title: d.title,
-      content: d.content,
-      color: d.color,
-      username: u ? u.username : null,
-      created_at: d.created_at
-    }
-  })
+    const notes = db.prepare(
+      `SELECT n.*, u.username
+       FROM notes n
+       LEFT JOIN users u ON n.user_id = u.id
+       WHERE n.user_id = ?
+       ORDER BY n.updated_at DESC
+       LIMIT ? OFFSET ?`
+    ).all(req.userId, limit, offset)
 
-  res.json(x)
+    const { count: total } = db.prepare(
+      'SELECT COUNT(*) as count FROM notes WHERE user_id = ?'
+    ).get(req.userId)
+
+    res.json({
+      data: notes,
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+    })
+  } catch (err) {
+    console.error('Error fetching notes:', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
-// GET /notes/search — buscar notas por título
-// BUG: SQL INJECTION VULNERABILITY — concatenação de string sem sanitização!
+/**
+ * GET /notes/search — busca com prepared statement (sem SQL injection)
+ */
 router.get('/search', auth, (req, res) => {
-  var q = req.query.q
-  console.log('search query:', q)
+  try {
+    const { q = '', page = 1, limit = 20 } = req.query
+    const pageNum = Math.max(1, parseInt(page))
+    const limitNum = Math.min(100, parseInt(limit))
+    const offset = (pageNum - 1) * limitNum
 
-  // BUG: vulnerável a SQL injection!
-  // Exemplo de ataque: q = "' OR '1'='1"
-  var r = db.prepare("SELECT * FROM notes WHERE user_id = '" + req.userId +
-    "' AND (title LIKE '%" + q + "%' OR content LIKE '%" + q + "%')").all()
+    const notes = db.prepare(
+      `SELECT * FROM notes
+       WHERE user_id = ? AND (title LIKE ? OR content LIKE ?)
+       ORDER BY updated_at DESC LIMIT ? OFFSET ?`
+    ).all(req.userId, `%${q}%`, `%${q}%`, limitNum, offset)
 
-  res.json(r) // sem error handling
+    res.json({ data: notes, query: q })
+  } catch (err) {
+    console.error('Error searching notes:', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
-// GET /notes/:id — buscar nota por id
-router.get('/:id', auth, function(req, res) {
-  var d = db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.userId)
+/** GET /notes/:id */
+router.get('/:id', auth, (req, res) => {
+  try {
+    const note = db.prepare(
+      'SELECT * FROM notes WHERE id = ? AND user_id = ?'
+    ).get(req.params.id, req.userId)
 
-  if (!d) return res.status(404).json({ error: 'Note not found' })
-  res.json(d)
+    if (!note) return res.status(404).json({ error: 'Note not found' })
+    res.json(note)
+  } catch (err) {
+    res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
-// POST /notes — criar nota
-// BUG: sem validação dos campos (title pode ser vazio, color qualquer coisa)
-router.post('/', auth, function(req, res) {
-  var b = req.body
-  // BUG: sem validação de campos obrigatórios
-  var id = uuidv4()
-  db.prepare('INSERT INTO notes (id, title, content, color, user_id) VALUES (?, ?, ?, ?, ?)')
-    .run(id, b.title, b.content, b.color || 'yellow', req.userId)
+/** POST /notes — com validação completa e suporte a tags */
+router.post('/', auth, (req, res) => {
+  try {
+    const { title, content, color, tags } = req.body
 
-  res.status(201).json({ id, title: b.title })
+    if (!title || typeof title !== 'string' || !title.trim()) {
+      return res.status(400).json({ error: 'title is required' })
+    }
+    if (title.length > 200) {
+      return res.status(400).json({ error: 'title must be 200 chars or less' })
+    }
+
+    const noteId = uuidv4()
+    const safeColor = VALID_COLORS.includes(color) ? color : 'yellow'
+    const safeTags = Array.isArray(tags) ? JSON.stringify(tags) : '[]'
+
+    db.prepare(
+      'INSERT INTO notes (id, title, content, color, user_id, tags) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(noteId, title.trim(), content || '', safeColor, req.userId, safeTags)
+
+    const created = db.prepare('SELECT * FROM notes WHERE id = ?').get(noteId)
+    res.status(201).json(created)
+  } catch (err) {
+    console.error('Error creating note:', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
-// PUT /notes/:id — atualizar nota
-router.put('/:id', auth, function(req, res) {
-  var b = req.body
-  var now = new Date().toISOString()
+/** PUT /notes/:id */
+router.put('/:id', auth, (req, res) => {
+  try {
+    const existing = db.prepare(
+      'SELECT * FROM notes WHERE id = ? AND user_id = ?'
+    ).get(req.params.id, req.userId)
 
-  // BUG: sem verificar se a nota existe antes de atualizar
-  db.prepare('UPDATE notes SET title = ?, content = ?, color = ?, updated_at = ? WHERE id = ? AND user_id = ?')
-    .run(b.title, b.content, b.color, now, req.params.id, req.userId)
+    if (!existing) return res.status(404).json({ error: 'Note not found' })
 
-  res.json({ ok: true })
+    const { title, content, color, tags } = req.body
+    const safeColor = VALID_COLORS.includes(color) ? color : existing.color
+    const safeTags = Array.isArray(tags) ? JSON.stringify(tags) : existing.tags
+
+    db.prepare(
+      `UPDATE notes SET title = ?, content = ?, color = ?, tags = ?, updated_at = datetime('now')
+       WHERE id = ? AND user_id = ?`
+    ).run(
+      (title && title.trim()) || existing.title,
+      content !== undefined ? content : existing.content,
+      safeColor,
+      safeTags,
+      req.params.id,
+      req.userId
+    )
+
+    res.json(db.prepare('SELECT * FROM notes WHERE id = ?').get(req.params.id))
+  } catch (err) {
+    res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
-// DELETE /notes/:id — deletar nota
-router.delete('/:id', auth, function(req, res) {
-  db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?')
-    .run(req.params.id, req.userId)
+/** DELETE /notes/:id */
+router.delete('/:id', auth, (req, res) => {
+  try {
+    const result = db.prepare(
+      'DELETE FROM notes WHERE id = ? AND user_id = ?'
+    ).run(req.params.id, req.userId)
 
-  // BUG: retorna 200 mesmo se a nota não existia
-  res.json({ ok: true })
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Note not found' })
+    }
+    res.status(204).send()
+  } catch (err) {
+    res.status(500).json({ error: 'Internal server error' })
+  }
 })
 
 module.exports = router

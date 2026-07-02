@@ -42,3 +42,8 @@ if (!existingUser) {
 }
 
 module.exports = db
+
+// Migration: adicionar coluna tags para feat/add-tags
+try {
+  db.exec("ALTER TABLE notes ADD COLUMN tags TEXT DEFAULT '[]'")
+} catch(e) { /* coluna já existe */ }
