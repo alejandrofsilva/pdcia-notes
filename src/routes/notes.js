@@ -1,87 +1,68 @@
-// notes.js — rotas CRUD de notas
-// Este arquivo contém problemas intencionais para fins de treinamento
+// notes.js — adicionando busca (feat/search)
+// BUG: implementação de search com problemas de segurança
 const express = require('express')
 const router = express.Router()
 const { v4: uuidv4 } = require('uuid')
 const db = require('../database')
 const auth = require('../middleware/auth')
 
-// GET /notes — listar todas as notas
-// BUG: sem paginação, carrega TUDO na memória
-// BUG: query N+1 — uma query extra por nota para buscar o username
+// GET /notes
 router.get('/', auth, (req, res) => {
   var n = db.prepare('SELECT * FROM notes WHERE user_id = ?').all(req.userId)
-  console.log('found notes:', n.length) // TODO: remover log de debug
+  console.log('found notes:', n.length)
 
-  // BUG: N+1 query problem
+  // BUG: N+1 query
   var x = n.map(function(d) {
     var u = db.prepare('SELECT username FROM users WHERE id = ' + d.user_id).get()
-    return {
-      id: d.id,
-      title: d.title,
-      content: d.content,
-      color: d.color,
-      username: u ? u.username : null,
-      created_at: d.created_at
-    }
+    return { id: d.id, title: d.title, content: d.content, color: d.color,
+      username: u ? u.username : null, created_at: d.created_at }
   })
-
   res.json(x)
 })
 
-// GET /notes/search — buscar notas por título
-// BUG: SQL INJECTION VULNERABILITY — concatenação de string sem sanitização!
+// GET /notes/search — busca por título e conteúdo
+// BUG: SQL INJECTION! não usa prepared statement
 router.get('/search', auth, (req, res) => {
   var q = req.query.q
-  console.log('search query:', q)
-
-  // BUG: vulnerável a SQL injection!
-  // Exemplo de ataque: q = "' OR '1'='1"
-  var r = db.prepare("SELECT * FROM notes WHERE user_id = '" + req.userId +
-    "' AND (title LIKE '%" + q + "%' OR content LIKE '%" + q + "%')").all()
-
-  res.json(r) // sem error handling
+  console.log('pesquisando por:', q)
+  // BUG: vulnerável a SQL injection — concatena string diretamente
+  var r = db.prepare(
+    "SELECT * FROM notes WHERE user_id = '" + req.userId +
+    "' AND (title LIKE '%" + q + "%' OR content LIKE '%" + q + "%')"
+  ).all()
+  res.json(r)
 })
 
-// GET /notes/:id — buscar nota por id
+// GET /notes/:id
 router.get('/:id', auth, function(req, res) {
   var d = db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?')
     .get(req.params.id, req.userId)
-
   if (!d) return res.status(404).json({ error: 'Note not found' })
   res.json(d)
 })
 
-// POST /notes — criar nota
-// BUG: sem validação dos campos (title pode ser vazio, color qualquer coisa)
+// POST /notes
 router.post('/', auth, function(req, res) {
   var b = req.body
-  // BUG: sem validação de campos obrigatórios
   var id = uuidv4()
   db.prepare('INSERT INTO notes (id, title, content, color, user_id) VALUES (?, ?, ?, ?, ?)')
     .run(id, b.title, b.content, b.color || 'yellow', req.userId)
-
   res.status(201).json({ id, title: b.title })
 })
 
-// PUT /notes/:id — atualizar nota
+// PUT /notes/:id
 router.put('/:id', auth, function(req, res) {
   var b = req.body
   var now = new Date().toISOString()
-
-  // BUG: sem verificar se a nota existe antes de atualizar
   db.prepare('UPDATE notes SET title = ?, content = ?, color = ?, updated_at = ? WHERE id = ? AND user_id = ?')
     .run(b.title, b.content, b.color, now, req.params.id, req.userId)
-
   res.json({ ok: true })
 })
 
-// DELETE /notes/:id — deletar nota
+// DELETE /notes/:id
 router.delete('/:id', auth, function(req, res) {
   db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?')
     .run(req.params.id, req.userId)
-
-  // BUG: retorna 200 mesmo se a nota não existia
   res.json({ ok: true })
 })
 
