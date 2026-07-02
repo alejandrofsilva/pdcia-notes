@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pdcia-notes</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; min-height: 100vh; }
+
+    header {
+      background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+      padding: 12px 24px; display: flex; align-items: center; gap: 16px;
+    }
+    header h1 { font-size: 20px; color: #202124; font-weight: 500; }
+    header input {
+      flex: 1; padding: 8px 16px; border: none; background: #f1f3f4;
+      border-radius: 24px; font-size: 14px; outline: none;
+    }
+    header input:focus { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+
+    #auth-bar {
+      background: #fff3cd; padding: 8px 24px; font-size: 13px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    #auth-bar input { padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
+    #auth-bar button { padding: 4px 12px; background: #1a73e8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+
+    .container { max-width: 1200px; margin: 24px auto; padding: 0 24px; }
+
+    /* New note form */
+    #new-note-form {
+      background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      padding: 16px; margin-bottom: 24px; max-width: 600px; margin-left: auto; margin-right: auto;
+    }
+    #new-note-form input, #new-note-form textarea {
+      width: 100%; border: none; outline: none; font-family: inherit;
+      font-size: 14px; color: #202124; display: block;
+    }
+    #new-note-form input { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+    #new-note-form textarea { resize: none; min-height: 80px; color: #5f6368; }
+    #new-note-form .form-footer {
+      display: flex; justify-content: space-between; align-items: center; margin-top: 12px;
+    }
+    .color-picker { display: flex; gap: 6px; }
+    .color-dot {
+      width: 20px; height: 20px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: transform 0.1s;
+    }
+    .color-dot:hover, .color-dot.active { transform: scale(1.2); border-color: rgba(0,0,0,0.3); }
+    .btn { padding: 8px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn-primary { background: #1a73e8; color: #fff; }
+    .btn-primary:hover { background: #1557b0; }
+    .btn-ghost { background: transparent; color: #5f6368; }
+    .btn-ghost:hover { background: #f1f3f4; }
+
+    /* Notes grid */
+    #notes-grid {
+      columns: 4 200px; column-gap: 16px;
+    }
+    .note-card {
+      break-inside: avoid; border-radius: 8px; padding: 16px; margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12); cursor: pointer; transition: box-shadow 0.2s;
+      position: relative;
+    }
+    .note-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .note-card.yellow  { background: #fff9c4; }
+    .note-card.green   { background: #ccff90; }
+    .note-card.blue    { background: #aecbfa; }
+    .note-card.pink    { background: #f28b82; }
+    .note-card.white   { background: #ffffff; border: 1px solid #e0e0e0; }
+    .note-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #202124; }
+    .note-card p { font-size: 13px; color: #3c4043; line-height: 1.5; white-space: pre-wrap; }
+    .note-card .note-actions {
+      display: none; position: absolute; bottom: 8px; right: 8px; gap: 4px;
+    }
+    .note-card:hover .note-actions { display: flex; }
+    .note-actions button {
+      background: rgba(0,0,0,0.08); border: none; border-radius: 50%; width: 28px; height: 28px;
+      cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center;
+    }
+    .note-actions button:hover { background: rgba(0,0,0,0.16); }
+
+    #empty-state { text-align: center; color: #5f6368; padding: 60px 0; }
+    #empty-state svg { opacity: 0.3; margin-bottom: 16px; }
+    #empty-state p { font-size: 18px; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      z-index: 100; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 8px; padding: 24px; width: 100%; max-width: 480px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .modal input, .modal textarea {
+      width: 100%; border: none; outline: none; font-family: inherit; display: block;
+    }
+    .modal input { font-size: 18px; font-weight: 500; margin-bottom: 12px; }
+    .modal textarea { font-size: 14px; color: #3c4043; resize: none; min-height: 120px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📝 pdcia-notes</h1>
+  <input type="text" id="search-input" placeholder="Pesquisar notas..." />
+</header>
+
+<div id="auth-bar">
+  <span>Login rápido:</span>
+  <input type="text" id="login-user" placeholder="usuário" value="admin" style="width:100px" />
+  <input type="password" id="login-pass" placeholder="senha" value="admin123" style="width:100px" />
+  <button onclick="login()">Entrar</button>
+  <span id="auth-status" style="color:#155724"></span>
+</div>
+
+<div class="container">
+  <div id="new-note-form">
+    <input type="text" id="note-title" placeholder="Título" />
+    <textarea id="note-content" placeholder="Criar uma nota..."></textarea>
+    <div class="form-footer">
+      <div class="color-picker" id="color-picker">
+        <div class="color-dot yellow active" data-color="yellow" style="background:#fff9c4" onclick="selectColor(this)"></div>
+        <div class="color-dot green"  data-color="green"  style="background:#ccff90" onclick="selectColor(this)"></div>
+        <div class="color-dot blue"   data-color="blue"   style="background:#aecbfa" onclick="selectColor(this)"></div>
+        <div class="color-dot pink"   data-color="pink"   style="background:#f28b82" onclick="selectColor(this)"></div>
+        <div class="color-dot white"  data-color="white"  style="background:#ffffff;border-color:#ccc" onclick="selectColor(this)"></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="clearForm()">Fechar</button>
+        <button class="btn btn-primary" onclick="createNote()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="notes-grid"></div>
+  <div id="empty-state" style="display:none">
+    <p>Nenhuma nota ainda</p>
+    <small>Crie sua primeira nota acima</small>
+  </div>
+</div>
+
+<!-- Modal de edição -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <input type="text" id="edit-title" placeholder="Título" />
+    <textarea id="edit-content" placeholder="Conteúdo da nota"></textarea>
+    <div class="color-picker" id="edit-color-picker" style="margin-bottom:8px">
+      <div class="color-dot yellow active" data-color="yellow" style="background:#fff9c4" onclick="selectEditColor(this)"></div>
+      <div class="color-dot green"  data-color="green"  style="background:#ccff90" onclick="selectEditColor(this)"></div>
+      <div class="color-dot blue"   data-color="blue"   style="background:#aecbfa" onclick="selectEditColor(this)"></div>
+      <div class="color-dot pink"   data-color="pink"   style="background:#f28b82" onclick="selectEditColor(this)"></div>
+      <div class="color-dot white"  data-color="white"  style="background:#ffffff;border-color:#ccc" onclick="selectEditColor(this)"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEdit()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let token = localStorage.getItem('pdcia_token') || ''
+  let selectedColor = 'yellow'
+  let selectedEditColor = 'yellow'
+  let editingNoteId = null
+
+  if (token) document.getElementById('auth-status').textContent = '✓ Logado'
+
+  async function login() {
+    const username = document.getElementById('login-user').value
+    const password = document.getElementById('login-pass').value
+    const res = await fetch('/users/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    })
+    const data = await res.json()
+    if (data.token) {
+      token = data.token
+      localStorage.setItem('pdcia_token', token)
+      document.getElementById('auth-status').textContent = `✓ Logado como ${data.username}`
+      loadNotes()
+    } else {
+      alert('Erro: ' + (data.error || 'Login falhou'))
+    }
+  }
+
+  async function loadNotes(query = '') {
+    if (!token) return
+    const url = query ? `/notes/search?q=${encodeURIComponent(query)}` : '/notes'
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+    const notes = await res.json()
+    renderNotes(notes)
+  }
+
+  function renderNotes(notes) {
+    const grid = document.getElementById('notes-grid')
+    const empty = document.getElementById('empty-state')
+    if (!notes.length) {
+      grid.innerHTML = ''
+      empty.style.display = 'block'
+      return
+    }
+    empty.style.display = 'none'
+    grid.innerHTML = notes.map(n => `
+      <div class="note-card ${n.color || 'yellow'}" onclick="openEdit('${n.id}', this)">
+        <h3>${escHtml(n.title)}</h3>
+        <p>${escHtml(n.content || '')}</p>
+        <div class="note-actions">
+          <button onclick="event.stopPropagation(); deleteNote('${n.id}')" title="Deletar">🗑</button>
+        </div>
+      </div>
+    `).join('')
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  }
+
+  function selectColor(el) {
+    document.querySelectorAll('#color-picker .color-dot').forEach(d => d.classList.remove('active'))
+    el.classList.add('active')
+    selectedColor = el.dataset.color
+  }
+
+  function selectEditColor(el) {
+    document.querySelectorAll('#edit-color-picker .color-dot').forEach(d => d.classList.remove('active'))
+    el.classList.add('active')
+    selectedEditColor = el.dataset.color
+  }
+
+  async function createNote() {
+    const title = document.getElementById('note-title').value.trim()
+    const content = document.getElementById('note-content').value.trim()
+    if (!title) return alert('Título obrigatório')
+    await fetch('/notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title, content, color: selectedColor })
+    })
+    clearForm()
+    loadNotes()
+  }
+
+  function clearForm() {
+    document.getElementById('note-title').value = ''
+    document.getElementById('note-content').value = ''
+  }
+
+  async function openEdit(id) {
+    const res = await fetch(`/notes/${id}`, { headers: { Authorization: `Bearer ${token}` } })
+    const note = await res.json()
+    editingNoteId = id
+    selectedEditColor = note.color || 'yellow'
+    document.getElementById('edit-title').value = note.title
+    document.getElementById('edit-content').value = note.content || ''
+    document.querySelectorAll('#edit-color-picker .color-dot').forEach(d => {
+      d.classList.toggle('active', d.dataset.color === selectedEditColor)
+    })
+    document.getElementById('edit-modal').classList.add('open')
+  }
+
+  function closeModal() {
+    document.getElementById('edit-modal').classList.remove('open')
+    editingNoteId = null
+  }
+
+  async function saveEdit() {
+    const title = document.getElementById('edit-title').value.trim()
+    const content = document.getElementById('edit-content').value.trim()
+    if (!title) return alert('Título obrigatório')
+    await fetch(`/notes/${editingNoteId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title, content, color: selectedEditColor })
+    })
+    closeModal()
+    loadNotes()
+  }
+
+  async function deleteNote(id) {
+    if (!confirm('Deletar esta nota?')) return
+    await fetch(`/notes/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+    loadNotes()
+  }
+
+  let searchTimer
+  document.getElementById('search-input').addEventListener('input', e => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => loadNotes(e.target.value), 300)
+  })
+
+  document.getElementById('edit-modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal()
+  })
+
+  loadNotes()
+</script>
+</body>
+</html>
