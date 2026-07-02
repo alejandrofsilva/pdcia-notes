@@ -4,7 +4,7 @@ App de anotações estilo Google Notes — repositório educacional para o progr
 
 > ⚠️ **Aviso:** Este repositório contém código **intencionalmente problemático** em algumas branches/PRs para fins de treinamento. Não use em produção.
 
-📖 **Aluno do PDC-IA?** Comece pelo [Guia do Aluno](GUIA-DO-ALUNO.md) — ele mapeia cada issue/PR deste repo ao skill do superpowers que você vai exercitar.
+📖 **Aluno do PDC-IA?** Comece pelo [Guia Superpowers × GitHub](GUIA-SUPERPOWERS.md) — o que é o superpowers, o que cada skill faz e como usá-lo em cada caso de uso deste repo. Depois siga a trilha de exercícios do [Guia do Aluno](GUIA-DO-ALUNO.md).
 
 ## Como rodar
 
