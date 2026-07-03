@@ -57,3 +57,27 @@ test('GET /notes/:id de nota inexistente responde 404', async () => {
   const res = await fetch(`${baseUrl}/notes/id-que-nao-existe`, { headers: AUTH })
   assert.equal(res.status, 404)
 })
+
+test('DELETE /notes/:id de nota inexistente responde 404', async () => {
+  const res = await fetch(`${baseUrl}/notes/id-que-nao-existe`, {
+    method: 'DELETE',
+    headers: AUTH
+  })
+  assert.equal(res.status, 404)
+})
+
+test('DELETE /notes/:id de nota existente responde 200 e a remove', async () => {
+  const createRes = await fetch(`${baseUrl}/notes`, {
+    method: 'POST',
+    headers: { ...AUTH, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Para deletar' })
+  })
+  const { id } = await createRes.json()
+
+  const delRes = await fetch(`${baseUrl}/notes/${id}`, { method: 'DELETE', headers: AUTH })
+  assert.equal(delRes.status, 200)
+
+  // agora a nota não existe mais
+  const getRes = await fetch(`${baseUrl}/notes/${id}`, { headers: AUTH })
+  assert.equal(getRes.status, 404)
+})
