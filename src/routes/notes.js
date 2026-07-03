@@ -78,10 +78,12 @@ router.put('/:id', auth, function(req, res) {
 
 // DELETE /notes/:id — deletar nota
 router.delete('/:id', auth, function(req, res) {
-  db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?')
+  var result = db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?')
     .run(req.params.id, req.userId)
 
-  // BUG: retorna 200 mesmo se a nota não existia
+  // Nenhuma linha afetada = a nota não existia (ou é de outro usuário)
+  if (result.changes === 0) return res.status(404).json({ error: 'Note not found' })
+
   res.json({ ok: true })
 })
 
