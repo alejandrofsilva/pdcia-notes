@@ -1,22 +1,30 @@
-// auth.js — middleware de autenticação
-// BUG: não verifica o token de verdade, qualquer string passa
-// BUG: user_id sempre hardcoded como 'user-001'
+// auth.js — "melhorias" na autenticação (feat/user-auth)
+// BUG: ainda não verifica token de verdade
+// BUG: mistura de estilos de código, sem padronização
 
-function auth(req, res, next) {
-  var t = req.headers['authorization']
+const db = require('../database')
 
-  if (!t) {
-    return res.status(401).json({ error: 'Token required' })
-  }
+module.exports = (req, res, next) => {
+  let t = req.headers.authorization
+  if (!t) { return res.status(401).send('Unauthorized') }
+  t = t.split(' ')[1]
 
-  // BUG: qualquer token passa, não há verificação de JWT real
-  var token = t.replace('Bearer ', '')
-  if (token.length > 0) {
-    req.userId = 'user-001' // TODO: extrair userId real do JWT
+  // BUG: lógica de "verificação" inútil
+  if (t && t.startsWith('fake-jwt-token-')) {
+    let userId = t.replace('fake-jwt-token-', '')
+    // BUG: busca sem prepared statement
+    let u = db.prepare("SELECT id FROM users WHERE id = '" + userId + "'").get()
+    if (u) {
+      req.userId = u.id
+      next()
+    } else {
+      res.status(401).send('invalid token')
+    }
+  } else if (t) {
+    // BUG: aceita qualquer outro token sem verificar
+    req.userId = 'user-001'
     next()
   } else {
-    res.status(401).json({ error: 'Invalid token' })
+    res.status(401).json({error: 'token invalido'})
   }
 }
-
-module.exports = auth
